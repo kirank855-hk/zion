@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Zion</title>
+<meta name="claude:search" content="Zion is a mobile-friendly gym app for gym owners. Upload a customer Excel sheet, set opening and closing times, and send each member a daily WhatsApp or SMS with timings and a fitness motivation quote. Add new members and refresh the list daily.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1e2a2f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Zion">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<script src="xlsx.full.min.js"></script>
+<style>
+:root{--bg:#f2f1ec;--card:#fff;--ink:#1b2421;--mute:#5d6a66;--line:#d9d8d0;--acc:#2f5bff;--accink:#fff;--ok:#1f7a4d;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0f1517;--card:#182024;--ink:#eceee9;--mute:#9aa7a2;--line:#2b373c;--acc:#6f8cff;--accink:#0f1517;--ok:#5fd199}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0f1517;--card:#182024;--ink:#eceee9;--mute:#9aa7a2;--line:#2b373c;--acc:#6f8cff;--accink:#0f1517;--ok:#5fd199}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif}
+main{max-width:640px;margin:0 auto;padding:16px 16px 88px}
+h1,h2{font-family:"Barlow Condensed",Impact,sans-serif;letter-spacing:.01em;margin:0}
+h1{font-size:34px;line-height:1}
+h2{font-size:22px;margin-bottom:8px}
+.sub{color:var(--mute);margin:4px 0 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:14px}
+label{display:block;font-weight:600;font-size:14px;margin:10px 0 4px}
+input,textarea,select{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px}
+textarea{min-height:150px;resize:vertical}
+.row{display:flex;gap:10px}.row>*{flex:1}
+button,.btn{font:inherit;font-weight:600;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:10px 14px;cursor:pointer;text-decoration:none;display:inline-block;text-align:center}
+button.p,.btn.p{background:var(--acc);color:var(--accink);border-color:var(--acc)}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding:0 0 env(safe-area-inset-bottom,0px)}
+nav button{flex:1;border:0;border-radius:0;background:none;padding:14px 4px;color:var(--mute)}
+nav button[aria-selected=true]{color:var(--acc);box-shadow:inset 0 3px 0 var(--acc)}
+.cust{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.cust:first-child{border-top:0}
+.cust .n{flex:1;min-width:0}.cust b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cust small{color:var(--mute)}
+.done{color:var(--ok);font-weight:600}
+.note{color:var(--mute);font-size:14px}
+.msg{white-space:pre-wrap;background:var(--bg);border:1px dashed var(--line);border-radius:8px;padding:12px}
+.bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin:8px 0}.bar i{display:block;height:100%;background:var(--ok)}
+.scroll{overflow-x:auto}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1 id="gymTitle">Zion</h1>
+<p class="sub">Daily timings and fitness wishes for your members.</p>
+
+<section id="v-cust">
+  <div class="card">
+    <h2>Upload customer Excel</h2>
+    <p class="note">Columns needed: <b>Name</b> and <b>Phone</b>. New people are added; people already on the list are kept.</p>
+    <input type="file" id="file" accept=".xlsx,.xls,.csv">
+    <label style="display:flex;gap:8px;align-items:center;font-weight:500"><input type="checkbox" id="replace" style="width:auto"> Remove members who are not in this file</label>
+    <p id="upMsg" class="note" role="status"></p>
+    <div class="row"><button id="tpl">Download sample sheet</button><button id="exp">Export list</button></div>
+  </div>
+  <div class="card">
+    <h2>Add a new member</h2>
+    <div class="row"><div><label for="nn">Name</label><input id="nn" autocomplete="off"></div><div><label for="np">Phone</label><input id="np" inputmode="tel" autocomplete="off"></div></div>
+    <p style="margin:12px 0 0"><button class="p" id="add">Add member</button></p>
+  </div>
+  <div class="card">
+    <h2 id="cTitle">Members</h2>
+    <input id="q" placeholder="Search by name or phone" aria-label="Search members">
+    <div id="list"></div>
+  </div>
+</section>
+
+<section id="v-send" hidden>
+  <div class="card">
+    <h2>Today’s message</h2>
+    <div class="row"><button id="pMorning" class="p">Morning wish + timings</button><button id="pClose">Closing reminder</button></div>
+    <label for="tx">Message (use {name} {open} {close} {gym} {quote})</label>
+    <textarea id="tx"></textarea>
+    <p style="margin:10px 0 0"><button id="newq">New fitness quote</button></p>
+    <label>Preview</label>
+    <div class="msg" id="prev"></div>
+  </div>
+  <div class="card">
+    <h2>Send to members</h2>
+    <p class="note">WhatsApp and SMS open with the message ready for each person. Tap Send in the app. Sent members are marked for today.</p>
+    <div id="prog" class="done"></div><div class="bar"><i id="barI" style="width:0"></i></div>
+    <p><button class="p" id="next">Open next member</button> <button id="reset">Reset today</button></p>
+    <div id="sendList"></div>
+  </div>
+</section>
+
+<section id="v-set" hidden>
+  <div class="card">
+    <h2>Gym details</h2>
+    <label for="sg">Gym name</label><input id="sg">
+    <div class="row"><div><label for="so">Opening time</label><input type="time" id="so"></div><div><label for="sc">Closing time</label><input type="time" id="sc"></div></div>
+    <label for="cc">Country code for 10-digit numbers</label><input id="cc" inputmode="numeric">
+    <p style="margin:12px 0 0"><button class="p" id="save">Save settings</button> <span id="saved" class="done"></span></p>
+  </div>
+  <div class="card">
+    <h2>Install on your phone</h2>
+    <p class="note"><b>Android (Chrome):</b> menu ⋮ → Add to Home screen.<br><b>iPhone (Safari):</b> Share → Add to Home Screen.</p>
+    <p class="note">Your list is stored in this browser on this phone. Use Export list to keep a backup.</p>
+  </div>
+</section>
+</main>
+<nav role="tablist">
+  <button role="tab" data-v="cust" aria-selected="true">Members</button>
+  <button role="tab" data-v="send" aria-selected="false">Send</button>
+  <button role="tab" data-v="set" aria-selected="false">Settings</button>
+</nav>
+<script>
+const Q=["Rise and grind. Every rep today is a vote for the person you want to be.","Good morning! The hardest part is showing up. You already won half the battle.","Sweat now, shine later. Make today count.","Your body can stand almost anything. It’s your mind you have to convince.","Small steps every day add up to big results.","No excuses. Just results. Let’s lift!","Discipline beats motivation. See you on the gym floor.","Today’s workout is tomorrow’s strength.","Strong is not a size. It’s a habit.","Wake up, warm up, work out. You’ve got this!","Progress, not perfection. One more rep.","Fuel your body, train your mind, own your day.","The only bad workout is the one that didn’t happen.","Be stronger than your excuses this morning.","Fitness is not a destination. It’s a way of life.","Don’t wish for it. Work for it.","A healthy morning starts with a strong first step. Come train!","Push yourself. Nobody else is going to do it for you.","Great things never come from comfort zones.","Good vibes, good health, great workout. Good morning!"];
+const T={morning:"Good morning {name}! 🌅\n\n{quote}\n\n🏋️ {gym} timings today:\nOpens at {open}\nCloses at {close}\n\nSee you at the gym! 💪",close:"Hi {name}! ⏰\n\nA friendly reminder: {gym} closes today at {close}.\nTime to finish strong. 💪\n\nSee you tomorrow at {open}!"};
+const $=id=>document.getElementById(id);
+const today=()=>new Date().toISOString().slice(0,10);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+let S={cust:[],set:{gym:"Zion",open:"05:30",close:"22:00",cc:"91"},sent:{d:today(),l:[]},qi:new Date().getDate()%Q.length,tx:T.morning};
+try{const r=localStorage.getItem("gymapp");if(r){const o=JSON.parse(r);S={...S,...o,set:{...S.set,...(o.set||{})}}}}catch(e){}
+if(S.sent.d!==today())S.sent={d:today(),l:[]};
+function save(){try{localStorage.setItem("gymapp",JSON.stringify(S))}catch(e){}}
+function t12(t){const[h,m]=(t||"00:00").split(":").map(Number);return(h%12||12)+":"+String(m).padStart(2,"0")+" "+(h<12?"AM":"PM")}
+function phone(p){let d=String(p||"").replace(/\D/g,"");if(d.length===10)d=S.set.cc+d;return d}
+function fill(tx,name){return tx.replace(/{name}/g,name||"Member").replace(/{open}/g,t12(S.set.open)).replace(/{close}/g,t12(S.set.close)).replace(/{gym}/g,S.set.gym).replace(/{quote}/g,Q[S.qi])}
+function view(v){["cust","send","set"].forEach(x=>{$("v-"+x).hidden=x!==v});document.querySelectorAll("nav button").forEach(b=>b.setAttribute("aria-selected",b.dataset.v===v));if(v==="send")renderSend();scrollTo(0,0)}
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>view(b.dataset.v));
+function renderList(){const q=$("q").value.toLowerCase();const L=S.cust.filter(c=>(c.n+c.p).toLowerCase().includes(q));$("cTitle").textContent="Members ("+S.cust.length+")";
+$("list").innerHTML=L.length?L.map(c=>`<div class="cust"><div class="n"><b>${esc(c.n)}</b><small>+${esc(c.p)}</small></div><button data-p="${esc(c.p)}" aria-label="Remove ${esc(c.n)}">Remove</button></div>`).join(""):'<p class="note">No members yet. Upload your Excel or add one above.</p>';
+$("list").querySelectorAll("button").forEach(b=>b.onclick=()=>{S.cust=S.cust.filter(c=>c.p!==b.dataset.p);save();renderList()})}
+function merge(rows,replace){const find=(o,re)=>{const k=Object.keys(o).find(k=>re.test(k.trim()));return k?o[k]:""};let add=0,skip=0;const incoming=[];
+rows.forEach(r=>{const n=String(find(r,/name/i)).trim(),p=phone(find(r,/phone|mobile|contact|whatsapp|number/i));if(!n||p.length<10){skip++;return}incoming.push({n,p})});
+if(replace){const keep=new Set(incoming.map(c=>c.p));S.cust=S.cust.filter(c=>keep.has(c.p))}
+const have=new Set(S.cust.map(c=>c.p));incoming.forEach(c=>{if(!have.has(c.p)){S.cust.push(c);have.add(c.p);add++}});
+S.cust.sort((a,b)=>a.n.localeCompare(b.n));save();renderList();return `${add} new added, ${incoming.length-add} already on the list${skip?", "+skip+" rows skipped (missing name or phone)":""}.`}
+$("file").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const wb=XLSX.read(await f.arrayBuffer(),{type:"array"});const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:""});$("upMsg").textContent=merge(rows,$("replace").checked)}catch(x){$("upMsg").textContent="Could not read this file. Save it as .xlsx or .csv with Name and Phone columns."}e.target.value=""};
+$("add").onclick=()=>{const n=$("nn").value.trim(),p=phone($("np").value);if(!n||p.length<10){$("upMsg").textContent="Enter a name and a valid phone number.";return}$("upMsg").textContent=merge([{Name:n,Phone:p}],false);$("nn").value="";$("np").value=""};
+function dl(rows,name){const ws=XLSX.utils.json_to_sheet(rows),wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Members");XLSX.writeFile(wb,name)}
+$("tpl").onclick=()=>dl([{Name:"Ravi Kumar",Phone:"9876543210"},{Name:"Anita Rao",Phone:"9123456780"}],"gym-members-sample.xlsx");
+$("exp").onclick=()=>dl(S.cust.map(c=>({Name:c.n,Phone:c.p})),"gym-members.xlsx");
+$("q").oninput=renderList;
+function preview(){S.tx=$("tx").value;save();$("prev").textContent=fill(S.tx,"Ravi")}
+$("tx").oninput=preview;
+$("pMorning").onclick=()=>{$("tx").value=T.morning;preview()};
+$("pClose").onclick=()=>{$("tx").value=T.close;preview()};
+$("newq").onclick=()=>{S.qi=(S.qi+1)%Q.length;preview()};
+function renderSend(){$("tx").value=S.tx;preview();const done=S.sent.l.length,tot=S.cust.length;$("prog").textContent=done+" of "+tot+" sent today";$("barI").style.width=(tot?done/tot*100:0)+"%";
+$("sendList").innerHTML=S.cust.length?S.cust.map(c=>{const d=S.sent.l.includes(c.p),m=encodeURIComponent(fill(S.tx,c.n.split(" ")[0]));return `<div class="cust"><div class="n"><b>${esc(c.n)}</b><small>${d?'<span class="done">Sent today</span>':"+"+esc(c.p)}</small></div><a class="btn p" target="_blank" rel="noopener" data-p="${esc(c.p)}" href="https://wa.me/${esc(c.p)}?text=${m}">WhatsApp</a><a class="btn" data-p="${esc(c.p)}" href="sms:+${esc(c.p)}?&body=${m}">SMS</a></div>`}).join(""):'<p class="note">Add members first on the Members tab.</p>';
+$("sendList").querySelectorAll("a").forEach(a=>a.addEventListener("click",()=>{if(!S.sent.l.includes(a.dataset.p)){S.sent.l.push(a.dataset.p);save();setTimeout(renderSend,300)}}))}
+$("next").onclick=()=>{const c=S.cust.find(c=>!S.sent.l.includes(c.p));if(!c){$("prog").textContent="All members done for today 🎉";return}S.sent.l.push(c.p);save();window.open("https://wa.me/"+c.p+"?text="+encodeURIComponent(fill(S.tx,c.n.split(" ")[0])),"_blank");renderSend()};
+$("reset").onclick=()=>{S.sent={d:today(),l:[]};save();renderSend()};
+function loadSet(){$("sg").value=S.set.gym;$("so").value=S.set.open;$("sc").value=S.set.close;$("cc").value=S.set.cc;$("gymTitle").textContent=S.set.gym}
+$("save").onclick=()=>{S.set={gym:$("sg").value.trim()||"Zion",open:$("so").value||"05:30",close:$("sc").value||"22:00",cc:$("cc").value.replace(/\D/g,"")||"91"};save();loadSet();$("saved").textContent="Saved";setTimeout(()=>$("saved").textContent="",2000)};
+loadSet();renderList();
+if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+</script>
+</body>
+</html>
