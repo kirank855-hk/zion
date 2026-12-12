@@ -20,7 +20,7 @@
 :root[data-theme="dark"]{color-scheme:dark;--bg:#0f1517;--card:#182024;--ink:#eceee9;--mute:#9aa7a2;--line:#2b373c;--acc:#6f8cff;--accink:#0f1517;--ok:#5fd199}
 *,*::before,*::after{box-sizing:inherit}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif}
+body{margin:0;background-color:var(--bg);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='340' height='340' viewBox='0 0 340 340' fill='none' stroke='%237a8a85' stroke-width='5' stroke-linecap='round' stroke-linejoin='round' opacity='.2'%3E%3Cg transform='rotate%28-25 80 70%29'%3E%3Cpath d='M40 70h80M48 46v48M32 56v28M112 46v48M128 56v28'/%3E%3C/g%3E%3Cpath d='M227 118v-12a20 20 0 0 1 40 0v12'/%3E%3Cpath d='M215 150a32 32 0 1 0 64 0a32 32 0 1 0-64 0'/%3E%3Cpath d='M32 250a38 38 0 1 0 76 0a38 38 0 1 0-76 0M60 250a10 10 0 1 0 20 0a10 10 0 1 0-20 0'/%3E%3Cpath d='M170 290h140M186 262v56M202 272v36M294 262v56M278 272v36'/%3E%3C/svg%3E");background-size:340px 340px;background-attachment:fixed;color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif}
 main{max-width:640px;margin:0 auto;padding:16px 16px 88px}
 h1,h2{font-family:"Barlow Condensed",Impact,sans-serif;letter-spacing:.01em;margin:0}
 h1{font-size:34px;line-height:1}
@@ -57,7 +57,7 @@ nav button[aria-selected=true]{color:var(--acc);box-shadow:inset 0 3px 0 var(--a
 <section id="v-cust">
   <div class="card">
     <h2>Upload customer Excel</h2>
-    <p class="note">Columns needed: <b>Name</b> and <b>Phone</b>. New people are added; people already on the list are kept.</p>
+    <p class="note">Columns needed: <b>Name</b> and <b>Phone</b>. <b>Email</b> is optional and is used for bulk email. New people are added; people already on the list are kept.</p>
     <input type="file" id="file" accept=".xlsx,.xls,.csv">
     <label style="display:flex;gap:8px;align-items:center;font-weight:500"><input type="checkbox" id="replace" style="width:auto"> Remove members who are not in this file</label>
     <p id="upMsg" class="note" role="status"></p>
@@ -66,6 +66,7 @@ nav button[aria-selected=true]{color:var(--acc);box-shadow:inset 0 3px 0 var(--a
   <div class="card">
     <h2>Add a new member</h2>
     <div class="row"><div><label for="nn">Name</label><input id="nn" autocomplete="off"></div><div><label for="np">Phone</label><input id="np" inputmode="tel" autocomplete="off"></div></div>
+    <label for="ne">Email (optional)</label><input id="ne" type="email" autocomplete="off">
     <p style="margin:12px 0 0"><button class="p" id="add">Add member</button></p>
   </div>
   <div class="card">
@@ -84,6 +85,14 @@ nav button[aria-selected=true]{color:var(--acc);box-shadow:inset 0 3px 0 var(--a
     <p style="margin:10px 0 0"><button id="newq">New fitness quote</button></p>
     <label>Preview</label>
     <div class="msg" id="prev"></div>
+  </div>
+  <div class="card">
+    <h2>Send to everyone at once</h2>
+    <p class="note">Opens your email or SMS app with many members already added. Emails use BCC, so members cannot see each other. Large lists are split into batches.</p>
+    <label for="sub">Email subject</label><input id="sub" value="{gym}: today’s timings">
+    <div id="bulkOut" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px"></div>
+    <p class="note" style="margin-top:12px">WhatsApp: copy the message, then paste it into a WhatsApp Broadcast list (New broadcast).</p>
+    <button id="copy">Copy message</button> <span id="cpm" class="done"></span>
   </div>
   <div class="card">
     <h2>Send to members</h2>
@@ -130,24 +139,33 @@ function fill(tx,name){return tx.replace(/{name}/g,name||"Member").replace(/{ope
 function view(v){["cust","send","set"].forEach(x=>{$("v-"+x).hidden=x!==v});document.querySelectorAll("nav button").forEach(b=>b.setAttribute("aria-selected",b.dataset.v===v));if(v==="send")renderSend();scrollTo(0,0)}
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>view(b.dataset.v));
 function renderList(){const q=$("q").value.toLowerCase();const L=S.cust.filter(c=>(c.n+c.p).toLowerCase().includes(q));$("cTitle").textContent="Members ("+S.cust.length+")";
-$("list").innerHTML=L.length?L.map(c=>`<div class="cust"><div class="n"><b>${esc(c.n)}</b><small>+${esc(c.p)}</small></div><button data-p="${esc(c.p)}" aria-label="Remove ${esc(c.n)}">Remove</button></div>`).join(""):'<p class="note">No members yet. Upload your Excel or add one above.</p>';
+$("list").innerHTML=L.length?L.map(c=>`<div class="cust"><div class="n"><b>${esc(c.n)}</b><small>+${esc(c.p)}${c.e?" · "+esc(c.e):""}</small></div><button data-p="${esc(c.p)}" aria-label="Remove ${esc(c.n)}">Remove</button></div>`).join(""):'<p class="note">No members yet. Upload your Excel or add one above.</p>';
 $("list").querySelectorAll("button").forEach(b=>b.onclick=()=>{S.cust=S.cust.filter(c=>c.p!==b.dataset.p);save();renderList()})}
 function merge(rows,replace){const find=(o,re)=>{const k=Object.keys(o).find(k=>re.test(k.trim()));return k?o[k]:""};let add=0,skip=0;const incoming=[];
-rows.forEach(r=>{const n=String(find(r,/name/i)).trim(),p=phone(find(r,/phone|mobile|contact|whatsapp|number/i));if(!n||p.length<10){skip++;return}incoming.push({n,p})});
+rows.forEach(r=>{const n=String(find(r,/name/i)).trim(),p=phone(find(r,/phone|mobile|contact|whatsapp|number/i));const e=String(find(r,/e-?mail/i)).trim().toLowerCase();if(!n||p.length<10){skip++;return}incoming.push({n,p,e})});
 if(replace){const keep=new Set(incoming.map(c=>c.p));S.cust=S.cust.filter(c=>keep.has(c.p))}
-const have=new Set(S.cust.map(c=>c.p));incoming.forEach(c=>{if(!have.has(c.p)){S.cust.push(c);have.add(c.p);add++}});
+const have=new Set(S.cust.map(c=>c.p));incoming.forEach(c=>{const x=S.cust.find(y=>y.p===c.p);if(x&&c.e&&!x.e)x.e=c.e});incoming.forEach(c=>{if(!have.has(c.p)){S.cust.push(c);have.add(c.p);add++}});
 S.cust.sort((a,b)=>a.n.localeCompare(b.n));save();renderList();return `${add} new added, ${incoming.length-add} already on the list${skip?", "+skip+" rows skipped (missing name or phone)":""}.`}
 $("file").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const wb=XLSX.read(await f.arrayBuffer(),{type:"array"});const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:""});$("upMsg").textContent=merge(rows,$("replace").checked)}catch(x){$("upMsg").textContent="Could not read this file. Save it as .xlsx or .csv with Name and Phone columns."}e.target.value=""};
-$("add").onclick=()=>{const n=$("nn").value.trim(),p=phone($("np").value);if(!n||p.length<10){$("upMsg").textContent="Enter a name and a valid phone number.";return}$("upMsg").textContent=merge([{Name:n,Phone:p}],false);$("nn").value="";$("np").value=""};
+$("add").onclick=()=>{const n=$("nn").value.trim(),p=phone($("np").value);if(!n||p.length<10){$("upMsg").textContent="Enter a name and a valid phone number.";return}$("upMsg").textContent=merge([{Name:n,Phone:p,Email:$("ne").value}],false);$("nn").value="";$("np").value="";$("ne").value=""};
 function dl(rows,name){const ws=XLSX.utils.json_to_sheet(rows),wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Members");XLSX.writeFile(wb,name)}
-$("tpl").onclick=()=>dl([{Name:"Ravi Kumar",Phone:"9876543210"},{Name:"Anita Rao",Phone:"9123456780"}],"gym-members-sample.xlsx");
-$("exp").onclick=()=>dl(S.cust.map(c=>({Name:c.n,Phone:c.p})),"gym-members.xlsx");
+$("tpl").onclick=()=>dl([{Name:"Ravi Kumar",Phone:"9876543210",Email:"ravi@example.com"},{Name:"Anita Rao",Phone:"9123456780",Email:"anita@example.com"}],"gym-members-sample.xlsx");
+$("exp").onclick=()=>dl(S.cust.map(c=>({Name:c.n,Phone:c.p,Email:c.e||""})),"gym-members.xlsx");
 $("q").oninput=renderList;
-function preview(){S.tx=$("tx").value;save();$("prev").textContent=fill(S.tx,"Ravi")}
+function preview(){S.tx=$("tx").value;save();$("prev").textContent=fill(S.tx,"Ravi");bulk()}
 $("tx").oninput=preview;
 $("pMorning").onclick=()=>{$("tx").value=T.morning;preview()};
 $("pClose").onclick=()=>{$("tx").value=T.close;preview()};
 $("newq").onclick=()=>{S.qi=(S.qi+1)%Q.length;preview()};
+function chunk(a,n){const r=[];for(let i=0;i<a.length;i+=n)r.push(a.slice(i,i+n));return r}
+function bulk(){const box=$("bulkOut");if(!box)return;const msg=encodeURIComponent(fill(S.tx,"Champ")),sub=encodeURIComponent(fill($("sub").value||"{gym} update","Champ"));
+const em=[...new Set(S.cust.map(c=>c.e).filter(Boolean))],ph=S.cust.map(c=>"+"+c.p),ios=/iPhone|iPad|iPod/.test(navigator.userAgent);let h="";
+chunk(em,30).forEach((b,i,a)=>{h+=`<a class="btn p" href="mailto:?bcc=${esc(b.join(","))}&subject=${sub}&body=${msg}">Email batch ${i+1} of ${a.length} (${b.length})</a>`});
+if(!em.length)h+='<p class="note" style="width:100%">No email addresses yet. Add an Email column in your Excel.</p>';
+chunk(ph,20).forEach((b,i,a)=>{const href=ios?"sms:/open?addresses="+b.map(encodeURIComponent).join(",")+"&body="+msg:"sms:"+b.join(",")+"?body="+msg;h+=`<a class="btn" href="${href}">SMS group ${i+1} of ${a.length} (${b.length})</a>`});
+box.innerHTML=h}
+$("sub").oninput=bulk;
+$("copy").onclick=()=>{const t=fill(S.tx,"Champ");(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>{$("cpm").textContent="Copied"}).catch(()=>{$("cpm").textContent="Could not copy. Select the preview text and copy it."});setTimeout(()=>$("cpm").textContent="",2500)};
 function renderSend(){$("tx").value=S.tx;preview();const done=S.sent.l.length,tot=S.cust.length;$("prog").textContent=done+" of "+tot+" sent today";$("barI").style.width=(tot?done/tot*100:0)+"%";
 $("sendList").innerHTML=S.cust.length?S.cust.map(c=>{const d=S.sent.l.includes(c.p),m=encodeURIComponent(fill(S.tx,c.n.split(" ")[0]));return `<div class="cust"><div class="n"><b>${esc(c.n)}</b><small>${d?'<span class="done">Sent today</span>':"+"+esc(c.p)}</small></div><a class="btn p" target="_blank" rel="noopener" data-p="${esc(c.p)}" href="https://wa.me/${esc(c.p)}?text=${m}">WhatsApp</a><a class="btn" data-p="${esc(c.p)}" href="sms:+${esc(c.p)}?&body=${m}">SMS</a></div>`}).join(""):'<p class="note">Add members first on the Members tab.</p>';
 $("sendList").querySelectorAll("a").forEach(a=>a.addEventListener("click",()=>{if(!S.sent.l.includes(a.dataset.p)){S.sent.l.push(a.dataset.p);save();setTimeout(renderSend,300)}}))}
